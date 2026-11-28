@@ -145,7 +145,7 @@ else
 fi
 
 # Check 4: Non-allowlisted external URLs inside tests, mocks, fixtures, examples
-BASE_ALLOWED_DOMAINS='localhost|127\.0\.0\.1|0\.0\.0\.0|example\.(com|org|net)|www\.w3\.org|json-schema\.org|[A-Za-z0-9.-]+\.invalid'
+BASE_ALLOWED_DOMAINS='localhost|127\.0\.0\.1|0\.0\.0\.0|([A-Za-z0-9.-]+\.)?example\.(com|org|net)|www\.w3\.org|json-schema\.org|[A-Za-z0-9.-]+\.invalid'
 if [[ -n "$ALLOW_DOMAINS" ]]; then
   COMBINED_ALLOW="${BASE_ALLOWED_DOMAINS}|${ALLOW_DOMAINS}"
 else
