@@ -88,4 +88,112 @@ if bash "$AUDIT_SH" --repo "$R5" --strict >/dev/null 2>&1; then
 fi
 echo "PASS Case 5: non-noreply email warning and strict escalation verified"
 
+# Case 6: Compound .env.*.example passes --strict, while real .env.development.local fails Check 1
+R6="$(make_repo compound_env_example)"
+echo "API_URL=http://localhost:8788" > "$R6/.env.development.local.example"
+git -C "$R6" add .env.development.local.example
+if ! bash "$AUDIT_SH" --repo "$R6" --strict >/dev/null 2>&1; then
+  echo "FAIL Case 6a: .env.development.local.example should pass --strict"
+  exit 1
+fi
+echo "SECRET_TOKEN=local-only" > "$R6/.env.development.local"
+git -C "$R6" add -f .env.development.local
+if bash "$AUDIT_SH" --repo "$R6" >/dev/null 2>&1; then
+  echo "FAIL Case 6b: tracked .env.development.local should be blocked"
+  exit 1
+fi
+echo "PASS Case 6: compound .env.*.example allowed while real .env.*.local blocked"
+
+# Case 7: Extended placeholder home paths pass --strict, while real user paths fail Check 3
+R7="$(make_repo placeholder_paths)"
+cat > "$R7/tests/test_paths.py" <<'EOF'
+P1 = "/Users/demo/proj"
+P2 = "/Users/a/shot.png"
+P3 = "/home/tester/app"
+EOF
+git -C "$R7" add tests/test_paths.py
+if ! bash "$AUDIT_SH" --repo "$R7" --strict >/dev/null 2>&1; then
+  echo "FAIL Case 7a: placeholder paths should pass --strict"
+  exit 1
+fi
+REAL_USER="alex"
+printf 'P_REAL = "/Users/%s/proj"\n' "$REAL_USER" >> "$R7/tests/test_paths.py"
+git -C "$R7" add tests/test_paths.py
+if bash "$AUDIT_SH" --repo "$R7" >/dev/null 2>&1; then
+  echo "FAIL Case 7b: real user path should be blocked"
+  exit 1
+fi
+echo "PASS Case 7: placeholder home paths allowed while real user path blocked"
+
+# Case 8: Non-test filenames containing 'testflight' skip Check 4, while true test files trigger Check 4
+R8="$(make_repo testflight_filename)"
+mkdir -p "$R8/scripts"
+URL_SCHEME="https"
+HOST_APPLE="api.appstoreconnect.""apple.com"
+printf 'API_BASE = "%s://%s/v1"\n' "$URL_SCHEME" "$HOST_APPLE" > "$R8/scripts/sync_testflight.py"
+git -C "$R8" add scripts/sync_testflight.py
+if ! bash "$AUDIT_SH" --repo "$R8" --strict >/dev/null 2>&1; then
+  echo "FAIL Case 8a: non-test script named sync_testflight.py should not trigger Check 4"
+  exit 1
+fi
+printf 'export const BASE = "%s://%s/v1";\n' "$URL_SCHEME" "$HOST_APPLE" > "$R8/tests/api.test.ts"
+git -C "$R8" add tests/api.test.ts
+if bash "$AUDIT_SH" --repo "$R8" >/dev/null 2>&1; then
+  echo "FAIL Case 8b: real test file with non-allowlisted URL should fail Check 4"
+  exit 1
+fi
+echo "PASS Case 8: testflight non-test file clean while true test file URL caught"
+
+# Case 9: RFC 2606 .test / .example domains pass --strict, while spoofing prefix domain fails Check 4
+R9="$(make_repo rfc2606_domains)"
+cat > "$R9/tests/test_urls.py" <<'EOF'
+U1 = "https://hub.test/api"
+U2 = "https://stored.example/s/1"
+EOF
+git -C "$R9" add tests/test_urls.py
+if ! bash "$AUDIT_SH" --repo "$R9" --strict >/dev/null 2>&1; then
+  echo "FAIL Case 9a: RFC 2606 .test and .example domains should pass --strict"
+  exit 1
+fi
+SPOOF_SCHEME="https"
+SPOOF_HOST="example.com"".evil.org"
+printf 'U3 = "%s://%s/x"\n' "$SPOOF_SCHEME" "$SPOOF_HOST" >> "$R9/tests/test_urls.py"
+git -C "$R9" add tests/test_urls.py
+if bash "$AUDIT_SH" --repo "$R9" >/dev/null 2>&1; then
+  echo "FAIL Case 9b: spoofed domain example.com.evil.org must be blocked"
+  exit 1
+fi
+echo "PASS Case 9: RFC 2606 domains allowed and prefix-spoof domain blocked"
+
+# Case 10: --ignore-path skips Check 1/2 only (Check 3 still catches secrets), --allow-secret-regex filters Check 3
+R10="$(make_repo ignore_and_allow_secret)"
+mkdir -p "$R10/.claude/skills"
+echo "# shared skill" > "$R10/.claude/skills/demo.md"
+git -C "$R10" add -f .claude/skills/demo.md
+if ! bash "$AUDIT_SH" --repo "$R10" --strict --ignore-path '^\.claude/skills/' >/dev/null 2>&1; then
+  echo "FAIL Case 10a: --ignore-path should allow clean .claude/skills/ file in Check 1"
+  exit 1
+fi
+SK_PRE="sk-"
+SK_SUF="9876543210abcdef9876"
+printf 'KEY = "%s%s"\n' "$SK_PRE" "$SK_SUF" >> "$R10/.claude/skills/demo.md"
+git -C "$R10" add -f .claude/skills/demo.md
+if bash "$AUDIT_SH" --repo "$R10" --ignore-path '^\.claude/skills/' >/dev/null 2>&1; then
+  echo "FAIL Case 10b: --ignore-path must NOT bypass Check 3 secret scan"
+  exit 1
+fi
+R10_ALLOW="$(make_repo allow_secret_regex)"
+PK_HEADER="BEGIN PRIVATE ""KEY"
+printf 'if "%s" in text:\n    pass\n' "$PK_HEADER" > "$R10_ALLOW/src/check.py"
+git -C "$R10_ALLOW" add src/check.py
+if bash "$AUDIT_SH" --repo "$R10_ALLOW" >/dev/null 2>&1; then
+  echo "FAIL Case 10c: private key check string should fail without --allow-secret-regex"
+  exit 1
+fi
+if ! bash "$AUDIT_SH" --repo "$R10_ALLOW" --strict --allow-secret-regex "if \"$PK_HEADER\" in text:" >/dev/null 2>&1; then
+  echo "FAIL Case 10d: --allow-secret-regex should allow verified safe check line"
+  exit 1
+fi
+echo "PASS Case 10: --ignore-path scoped to Check 1/2 and --allow-secret-regex verified"
+
 echo "ALL_TESTS_PASSED"

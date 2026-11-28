@@ -62,6 +62,8 @@ Useful flags:
 - `--strict`: Treat warnings (such as non-noreply commit email) as failures.
 - `--extra-regex 'my-domain|my-device-id'`: Scan for project-specific private identifiers.
 - `--allow-domains 'api\.day\.app|docs\.python\.org'`: Allow additional trusted domains in tests/examples.
+- `--ignore-path '^(assets/demo\.png|\.vscode/settings\.json)$'`: Exclude reviewed safe paths from Check 1 & Check 2 only (Check 3/4 still scan them).
+- `--allow-secret-regex 'is_pem_header_check|AKIA_DEMO_FIXTURE'`: Exclude reviewed safe Check 3 code checks or synthetic test lines.
 - `--gitleaks`: Run full Git history scanning if `gitleaks` is installed.
 
 ### 2. Install Git `pre-push` Hook

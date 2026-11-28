@@ -71,6 +71,8 @@ bash /path/to/vibecoding-privacy-guard/scripts/audit.sh --repo /path/to/your-rep
 - `--strict`：把警告项（例如未配置隐私提交邮箱）也按失败退出。
 - `--extra-regex 'private-domain|device-did'`：附加自定义私人关键词专项扫描。
 - `--allow-domains 'api\.day\.app|docs\.python\.org'`：在测试或示例文件里额外放行可信域名。
+- `--ignore-path '^(assets/demo\.png|\.vscode/settings\.json)$'`：仅对第 1 项与第 2 项检查放行已人工确认的路径（第 3、4 项仍照常必查）。
+- `--allow-secret-regex 'is_pem_header_check|AKIA_DEMO_FIXTURE'`：对第 3 项检查放行已人工核实的无风险代码判断或模拟测试行。
 - `--gitleaks`：若本机装有 `gitleaks`，顺带执行全量 Git 历史高熵扫描。
 
 ### 2. 安装为 Git `pre-push` 拦截钩子

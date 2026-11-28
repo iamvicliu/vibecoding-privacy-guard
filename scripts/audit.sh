@@ -6,18 +6,22 @@ STRICT=0
 RUN_GITLEAKS=0
 EXTRA_REGEX=""
 ALLOW_DOMAINS=""
+IGNORE_PATH=""
+ALLOW_SECRET_REGEX=""
 
 usage() {
   cat <<'EOF'
 Usage: audit.sh [options]
 
 Options:
-  --repo <dir>           Git repository directory to audit (default: current directory)
-  --strict               Exit non-zero on warnings as well as failures
-  --extra-regex <regex>  Additional extended regex to scan across tracked files
-  --allow-domains <re>   Additional allowed domain regex in tests/examples URL gate
-  --gitleaks             Run full git history scan if gitleaks is installed
-  -h, --help             Show this help message
+  --repo <dir>                Git repository directory to audit (default: current directory)
+  --strict                    Exit non-zero on warnings as well as failures
+  --extra-regex <regex>       Additional extended regex to scan across tracked files
+  --allow-domains <regex>     Additional allowed domain regex in tests/examples URL gate
+  --ignore-path <regex>       Path regex excluded from Check 1 & Check 2 only (Check 3/4 still scan)
+  --allow-secret-regex <re>   Line regex excluded from Check 3 false-positive hits
+  --gitleaks                  Run full git history scan if gitleaks is installed
+  -h, --help                  Show this help message
 EOF
 }
 
@@ -37,6 +41,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --allow-domains)
       ALLOW_DOMAINS="${2:-}"
+      shift 2
+      ;;
+    --ignore-path)
+      IGNORE_PATH="${2:-}"
+      shift 2
+      ;;
+    --allow-secret-regex)
+      ALLOW_SECRET_REGEX="${2:-}"
       shift 2
       ;;
     --gitleaks)
@@ -91,9 +103,12 @@ echo "=== vibecoding-privacy-guard audit: $(pwd) ==="
 SENSITIVE_FILES="$(
   git ls-files \
     | grep -iE '(^|/)\.env($|\.)|\.db$|\.sqlite|\.sqlite3$|\.log$|\.jsonl$|\.key$|\.pem$|\.map$|\.DS_Store$|Thumbs\.db$|(^|/)\.(claude|cursor|codex|vscode)/' \
-    | grep -viE '\.env\.(example|sample|template)$' \
+    | grep -viE '(^|/)\.env(\.[^/]+)?\.(example|sample|template)$' \
     || true
 )"
+if [[ -n "$IGNORE_PATH" && -n "$SENSITIVE_FILES" ]]; then
+  SENSITIVE_FILES="$(printf "%s\n" "$SENSITIVE_FILES" | grep -vE "$IGNORE_PATH" || true)"
+fi
 if [[ -n "$SENSITIVE_FILES" ]]; then
   report_fail "Check 1 (Sensitive / AI-tool / SourceMap tracked files):"
   printf "%s\n" "$SENSITIVE_FILES"
@@ -104,6 +119,9 @@ fi
 # Check 2: Tracked files > 1MB
 LARGE_FILES=""
 while IFS= read -r -d '' f; do
+  if [[ -n "$IGNORE_PATH" ]] && printf "%s\n" "$f" | grep -qE "$IGNORE_PATH"; then
+    continue
+  fi
   if [[ -f "$f" ]]; then
     sz=$(wc -c < "$f" | tr -d '[:space:]')
     if [[ "$sz" -gt 1048576 ]]; then
@@ -124,10 +142,13 @@ SECRET_PATTERN='(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-
 SECRET_HITS="$(
   git grep -nIE "$SECRET_PATTERN" -- . 2>/dev/null \
     | grep -v 'audit:ignore' \
-    | grep -viE '/(Users|home)/(me|chen|user|yourname|username|example|alice|bob)(/|$|[^A-Za-z0-9._-])' \
-    | grep -viE 'AKIAIOSFODNN7EXAMPLE|ghp_abcdef|example\.com' \
+    | grep -viE '/(Users|home)/(me|chen|user|yourname|username|example|alice|bob|demo|test|tester|author|someone|resumer|dev|placeholder|you|<you>|a|x)(/|$|[^A-Za-z0-9._-])' \
+    | grep -viE 'AKIAIOSFODNN7EXAMPLE|AKIAABCDEFGHIJKLMNOP|ghp_abcdef|example\.com' \
     || true
 )"
+if [[ -n "$ALLOW_SECRET_REGEX" && -n "$SECRET_HITS" ]]; then
+  SECRET_HITS="$(printf "%s\n" "$SECRET_HITS" | grep -vE "$ALLOW_SECRET_REGEX" || true)"
+fi
 
 EXTRA_HITS=""
 if [[ -n "$EXTRA_REGEX" ]]; then
@@ -145,18 +166,30 @@ else
 fi
 
 # Check 4: Non-allowlisted external URLs inside tests, mocks, fixtures, examples
-BASE_ALLOWED_DOMAINS='localhost|127\.0\.0\.1|0\.0\.0\.0|([A-Za-z0-9.-]+\.)?example\.(com|org|net)|www\.w3\.org|json-schema\.org|[A-Za-z0-9.-]+\.invalid'
+BASE_ALLOWED_DOMAINS='localhost|([A-Za-z0-9.-]+\.)?localhost|127\.0\.0\.1|0\.0\.0\.0|([A-Za-z0-9.-]+\.)?example\.(com|org|net)|([A-Za-z0-9.-]+\.)?(example|test|invalid)|www\.w3\.org|json-schema\.org'
 if [[ -n "$ALLOW_DOMAINS" ]]; then
   COMBINED_ALLOW="${BASE_ALLOWED_DOMAINS}|${ALLOW_DOMAINS}"
 else
   COMBINED_ALLOW="${BASE_ALLOWED_DOMAINS}"
 fi
 
-URL_HITS="$(
-  git grep -nIE 'https?://[^"'\'' )>]+' -- '*test*' '*spec*' '*mock*' '*fixture*' 'examples/' '*.example' 2>/dev/null \
-    | grep -ivE "https?://(${COMBINED_ALLOW})" \
+TEST_FILES=()
+while IFS= read -r tf; do
+  [[ -n "$tf" ]] && TEST_FILES+=("$tf")
+done < <(
+  git ls-files \
+    | grep -iE '(^|/)(tests?|specs?|__tests__|__mocks__|mocks?|fixtures?|examples?|e2e)/|(^|/)([^/]*[._-])?(test|spec|mock|fixture)([._-][^/]*)?\.[^/]+$|(^|/)(test|spec|mock|fixture)_[^/]+$|\.example$' \
     || true
-)"
+)
+
+URL_HITS=""
+if [[ "${#TEST_FILES[@]}" -gt 0 ]]; then
+  URL_HITS="$(
+    git grep -nIE 'https?://[^"'\'' )>]+' -- "${TEST_FILES[@]}" 2>/dev/null \
+      | grep -ivE "https?://(${COMBINED_ALLOW})([:/?#\$\"' )>]|$)" \
+      || true
+  )"
+fi
 
 if [[ -n "$URL_HITS" ]]; then
   report_fail "Check 4 (Non-allowlisted external URLs found in tests/examples):"
