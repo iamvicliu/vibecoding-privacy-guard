@@ -218,4 +218,25 @@ if [[ "$ENV_COUNT" -ne 1 ]]; then
 fi
 echo "PASS Case 11: install-local.sh idempotency, multi-agent Skills, CLI, and env vars verified"
 
+# Case 12: Apple official plist DTD is allowlisted while other www.apple.com URLs remain blocked
+R12="$(make_repo apple_dtd)"
+mkdir -p "$R12/examples"
+cat > "$R12/examples/demo.plist.example" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict></dict></plist>
+PLIST
+git -C "$R12" add examples/demo.plist.example
+if ! bash "$AUDIT_SH" --repo "$R12" --strict >/dev/null 2>&1; then
+  echo "FAIL Case 12a: official Apple plist DTD URL should be allowlisted in Check 4"
+  exit 1
+fi
+printf '<!-- %s://www.apple.com/account -->\n' "$URL_SCHEME" >> "$R12/examples/demo.plist.example"
+git -C "$R12" add examples/demo.plist.example
+if bash "$AUDIT_SH" --repo "$R12" --strict >/dev/null 2>&1; then
+  echo "FAIL Case 12b: non-DTD www.apple.com URL should still be blocked in Check 4"
+  exit 1
+fi
+echo "PASS Case 12: Apple plist DTD allowlist scoped cleanly without opening www.apple.com"
+
 echo "ALL_TESTS_PASSED"
