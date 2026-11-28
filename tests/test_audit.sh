@@ -42,8 +42,9 @@ echo "PASS Case 1: clean repo passes --strict"
 
 # Case 2: Non-allowlisted external URL inside tests fails Check 4
 R2="$(make_repo test_url_leak)"
+LEAK_SCHEME="https"
 LEAK_HOST="social-short.demo"
-printf 'REAL_LINK = "https://%s/u/abc123"\n' "$LEAK_HOST" >> "$R2/tests/test_sample.py"
+printf 'REAL_LINK = "%s://%s/u/abc123"\n' "$LEAK_SCHEME" "$LEAK_HOST" >> "$R2/tests/test_sample.py"
 git -C "$R2" add tests/test_sample.py
 if bash "$AUDIT_SH" --repo "$R2" >/dev/null 2>&1; then
   echo "FAIL Case 2: external URL inside tests should be blocked"
