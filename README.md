@@ -8,7 +8,7 @@
 
 > **Core rule**: Any commit pushed to **any branch or PR** of a public GitHub repository is immediately public. Even `force-push` cannot guarantee clearing caches or scrapers. Always audit **before `git push`**.
 
-- **Fixes AI Coding's Blind Spot**: When fixing real bugs, AI assistants love copying verbatim user chats or personal profile short-links into regression unit tests. Regex for `sk-` keys or `/Users/...` paths misses them completely. This toolkit closes that gap with a **strict external URL allowlist gate inside tests/examples** plus a **pre-push semantic diff review**.
+- **Fixes AI Coding's Blind Spot**: When fixing real bugs, AI assistants love copying verbatim user chats or personal profile short-links into regression unit tests. Regex for `sk-` keys or `/Users/<you>` paths misses them completely. This toolkit closes that gap with a **strict external URL allowlist gate inside tests/examples** plus a **pre-push semantic diff review**.
 - **Drop-In Toolkit**: Includes a zero-dependency audit CLI (`scripts/audit.sh`), a Git `pre-push` hook, copy-paste AI guardrails (`AGENTS.md` / `CLAUDE.md` / `.cursorrules`), and an agent skill.
 
 ## Let Your AI Coding Agent Wire It Up
