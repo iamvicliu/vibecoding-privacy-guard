@@ -13,6 +13,27 @@
 
 ## Let Your AI Coding Agent Wire It Up
 
+### Option A: Install as a Global Skill + Global CLI (Once for All Projects)
+
+After cloning this repository locally, paste this into Claude Code, Codex, Cursor, or Antigravity:
+
+```text
+Please read vibecoding-privacy-guard/README_EN.md, run bash scripts/install-local.sh to register the global Skill, global command (privacy-guard), and global environment variables on this machine, then verify the installation.
+```
+
+Or run the one-line setup yourself in your terminal:
+
+```bash
+bash scripts/install-local.sh
+```
+
+Once installed, you can use it anywhere on your machine:
+- **Run a quick audit in any repo**: `privacy-guard --strict`
+- **Invoke the Skill in any AI assistant**: Start a new chat and ask: "Use the vibecoding-privacy-guard skill to audit this repo before publishing."
+- **Install a pre-push hook using the global env var**: `cp "$VIBECODING_PRIVACY_GUARD_DIR/hooks/pre-push.sample" .git/hooks/pre-push && chmod +x .git/hooks/pre-push`
+
+### Option B: Onboard a Single Repository Only
+
 Paste this into Claude Code, Codex, Cursor, or Antigravity inside your project:
 
 ```text
@@ -73,10 +94,23 @@ cp hooks/pre-push.sample /path/to/your-repo/.git/hooks/pre-push
 chmod +x /path/to/your-repo/.git/hooks/pre-push
 ```
 
-### 3. Guardrail Templates & Agent Skill
+### 3. Global Agent Skill, Installer & Rule Templates
+- **One-Command Global Setup**: Running `bash scripts/install-local.sh` is idempotent and configures three things:
+  1. Symlinks global commands `privacy-guard` and `vibecoding-privacy-guard` in `~/.local/bin`;
+  2. Appends `VIBECODING_PRIVACY_GUARD_DIR` and `VIBECODING_PRIVACY_GUARD_SCRIPT` to `~/.zshrc` / `~/.zprofile` (or `~/.bashrc` / `~/.profile` on Linux);
+  3. Registers `vibecoding-privacy-guard` as a global Skill across detected tools (pass `--copy` to copy files instead of symlinking):
+
+| AI Coding Assistant / Tool | Global Skill Path | How to Create |
+|---|---|---|
+| **Claude Code** | `~/.claude/skills/vibecoding-privacy-guard/` | Installed automatically by `install-local.sh`, or copy [skills/vibecoding-privacy-guard](./skills/vibecoding-privacy-guard/SKILL.md) there |
+| **Codex** | `~/.codex/skills/vibecoding-privacy-guard/` | Same as above |
+| **Antigravity** | `~/.gemini/config/skills/vibecoding-privacy-guard/` | Same as above |
+| **Shared Standard Directory (Cursor / multi-agent)** | `~/.agents/skills/vibecoding-privacy-guard/` | Same as above |
+
 - Rule snippet: [prompts/AGENTS.snippet.md](./prompts/AGENTS.snippet.md)
 - Semantic diff review prompt: [prompts/review-prompt.md](./prompts/review-prompt.md)
-- Agent Skill: [skills/vibecoding-privacy-guard/SKILL.md](./skills/vibecoding-privacy-guard/SKILL.md)
+- Agent Skill source: [skills/vibecoding-privacy-guard/SKILL.md](./skills/vibecoding-privacy-guard/SKILL.md)
+- Local global installer: [scripts/install-local.sh](./scripts/install-local.sh)
 
 ### Tested Matrix
 

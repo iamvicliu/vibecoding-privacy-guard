@@ -13,7 +13,28 @@
 
 ## 让你的编程助手一键接入（推荐）
 
-把下面这段话直接发给你常用的 AI 编程助手：
+### 方式 A：装成「全局技能 + 全局命令」（装一次，所有项目通用）
+
+把本仓库下载到本地后，直接把下面这段话发给你常用的 AI 编程助手：
+
+```text
+请先阅读 vibecoding-privacy-guard 的 README.md，运行 bash scripts/install-local.sh 把它安装为本机的全局 Skill、全局命令（privacy-guard）与全局环境变量，并在完成后做一次自测验证。
+```
+
+也可以自己在终端执行一条命令完成注册：
+
+```bash
+bash scripts/install-local.sh
+```
+
+装好之后，全电脑任何目录下都可以直接用：
+- **随时一键体检**：切到任意 Git 仓库执行 `privacy-guard --strict`；
+- **随时喊助手审查**：在 Claude Code、Codex、Antigravity、Cursor 等助手的新会话里直接说「用 `vibecoding-privacy-guard` 技能审查当前仓库，准备开源」；
+- **给新仓库装防推门禁**：直接引用全局变量 `cp "$VIBECODING_PRIVACY_GUARD_DIR/hooks/pre-push.sample" .git/hooks/pre-push && chmod +x .git/hooks/pre-push`。
+
+### 方式 B：只对单个项目接入
+
+如果你只想临时审查手头这一个项目，直接把下面这段话发给 AI 编程助手：
 
 ```text
 请先阅读 vibecoding-privacy-guard 的 README.md，把 prompts/AGENTS.snippet.md 的防呆铁律写入当前项目的 AI 规则文件，安装 hooks/pre-push.sample 为 Git pre-push 钩子，并用 scripts/audit.sh --strict 帮我做一次全仓体检。
@@ -82,10 +103,23 @@ cp hooks/pre-push.sample /path/to/your-repo/.git/hooks/pre-push
 chmod +x /path/to/your-repo/.git/hooks/pre-push
 ```
 
-### 3. 配套规则模板与技能入口
+### 3. 配套全局技能（Skill）、安装脚本与规则模板
+- **一键本地全局安装**：运行 `bash scripts/install-local.sh` 会自动做三件事（全部幂等、支持重复运行）：
+  1. 在 `~/.local/bin` 注册全局命令 `privacy-guard` 与 `vibecoding-privacy-guard`；
+  2. 向 `~/.zshrc` / `~/.zprofile`（Linux 下为 `~/.bashrc` / `~/.profile`）追加全局环境变量 `VIBECODING_PRIVACY_GUARD_DIR` 与 `VIBECODING_PRIVACY_GUARD_SCRIPT`；
+  3. 自动识别并注册全局 `vibecoding-privacy-guard` 技能（加 `--copy` 参数可复制实体文件，方便多设备工具同步）：
+
+| 编程助手 / 工具 | 全局 Skill 存放目录 | 创建方法 |
+|---|---|---|
+| **Claude Code** | `~/.claude/skills/vibecoding-privacy-guard/` | 运行 `install-local.sh` 自动安装，或复制本仓 [skills/vibecoding-privacy-guard](./skills/vibecoding-privacy-guard/SKILL.md) 目录到该路径 |
+| **Codex** | `~/.codex/skills/vibecoding-privacy-guard/` | 同上 |
+| **Antigravity** | `~/.gemini/config/skills/vibecoding-privacy-guard/` | 同上 |
+| **通用标准目录（Cursor / 多端共享）** | `~/.agents/skills/vibecoding-privacy-guard/` | 同上 |
+
 - 防呆规则片段：[prompts/AGENTS.snippet.md](./prompts/AGENTS.snippet.md)
 - 推前语义隐私审查提示词：[prompts/review-prompt.md](./prompts/review-prompt.md)
-- 助手技能文件：[skills/vibecoding-privacy-guard/SKILL.md](./skills/vibecoding-privacy-guard/SKILL.md)
+- 可复用技能源文件：[skills/vibecoding-privacy-guard/SKILL.md](./skills/vibecoding-privacy-guard/SKILL.md)
+- 全局安装脚本：[scripts/install-local.sh](./scripts/install-local.sh)
 
 ### 实测矩阵
 

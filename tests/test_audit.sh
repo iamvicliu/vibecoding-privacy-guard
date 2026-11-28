@@ -196,4 +196,26 @@ if ! bash "$AUDIT_SH" --repo "$R10_ALLOW" --strict --allow-secret-regex "if \"$P
 fi
 echo "PASS Case 10: --ignore-path scoped to Check 1/2 and --allow-secret-regex verified"
 
+# Case 11: install-local.sh idempotently installs global CLI, env vars, and multi-agent Skills
+FAKE_HOME="${TMP_BASE}/fake_home"
+mkdir -p "$FAKE_HOME/.claude" "$FAKE_HOME/.codex" "$FAKE_HOME/.gemini/config" "$FAKE_HOME/.agents"
+HOME="$FAKE_HOME" bash "${ROOT_DIR}/scripts/install-local.sh" >/dev/null
+HOME="$FAKE_HOME" bash "${ROOT_DIR}/scripts/install-local.sh" >/dev/null
+for skill_dir in ".claude/skills" ".codex/skills" ".gemini/config/skills" ".agents/skills"; do
+  if [[ ! -f "${FAKE_HOME}/${skill_dir}/vibecoding-privacy-guard/SKILL.md" ]]; then
+    echo "FAIL Case 11a: missing Skill at ${FAKE_HOME}/${skill_dir}/vibecoding-privacy-guard/SKILL.md"
+    exit 1
+  fi
+done
+if ! "${FAKE_HOME}/.local/bin/privacy-guard" --repo "$R1" --strict >/dev/null 2>&1; then
+  echo "FAIL Case 11b: installed global privacy-guard CLI failed on clean repo"
+  exit 1
+fi
+ENV_COUNT="$(grep -c 'VIBECODING_PRIVACY_GUARD_DIR=' "${FAKE_HOME}/.zshrc" || true)"
+if [[ "$ENV_COUNT" -ne 1 ]]; then
+  echo "FAIL Case 11c: expected 1 VIBECODING_PRIVACY_GUARD_DIR entry in .zshrc, got $ENV_COUNT"
+  exit 1
+fi
+echo "PASS Case 11: install-local.sh idempotency, multi-agent Skills, CLI, and env vars verified"
+
 echo "ALL_TESTS_PASSED"
