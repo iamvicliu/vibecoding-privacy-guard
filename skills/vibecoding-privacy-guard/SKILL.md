@@ -1,9 +1,9 @@
 ---
-name: oss-privacy-guard
+name: vibecoding-privacy-guard
 description: Audit any Git repository for public open-source readiness using the 4-step privacy, license, branding, and Vibe Coding test-fixture sanitization guardrails before committing or pushing.
 ---
 
-# OSS Privacy Guard
+# VibeCoding Privacy Guard
 
 Run this checklist and audit script before creating a public GitHub repository, pushing a branch/PR, or publishing a release.
 

@@ -30,7 +30,7 @@ EOF
   echo "$dir"
 }
 
-echo "Running oss-privacy-guard self-tests..."
+echo "Running vibecoding-privacy-guard self-tests..."
 
 # Case 1: Clean repo passes --strict
 R1="$(make_repo clean_repo)"

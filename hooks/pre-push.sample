@@ -2,13 +2,13 @@
 set -euo pipefail
 
 # Copy this file to <your-repo>/.git/hooks/pre-push and run: chmod +x .git/hooks/pre-push
-SCRIPT_PATH="${OSS_PRIVACY_GUARD_SCRIPT:-/path/to/oss-privacy-guard/scripts/audit.sh}"
+SCRIPT_PATH="${VIBECODING_PRIVACY_GUARD_SCRIPT:-/path/to/vibecoding-privacy-guard/scripts/audit.sh}"
 
 if [[ ! -f "$SCRIPT_PATH" ]]; then
-  echo "[pre-push] oss-privacy-guard audit script not found at: $SCRIPT_PATH" >&2
-  echo "[pre-push] Set OSS_PRIVACY_GUARD_SCRIPT or edit .git/hooks/pre-push." >&2
+  echo "[pre-push] vibecoding-privacy-guard audit script not found at: $SCRIPT_PATH" >&2
+  echo "[pre-push] Set VIBECODING_PRIVACY_GUARD_SCRIPT or edit .git/hooks/pre-push." >&2
   exit 1
 fi
 
-echo "[pre-push] Running oss-privacy-guard audit..."
+echo "[pre-push] Running vibecoding-privacy-guard audit..."
 bash "$SCRIPT_PATH" --strict

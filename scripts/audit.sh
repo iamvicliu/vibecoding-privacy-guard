@@ -85,7 +85,7 @@ report_fail() {
   printf "[FAIL] %s\n" "$1"
 }
 
-echo "=== oss-privacy-guard audit: $(pwd) ==="
+echo "=== vibecoding-privacy-guard audit: $(pwd) ==="
 
 # Check 1: Sensitive tracked files, AI tool dirs, sourcemaps, OS junk
 SENSITIVE_FILES="$(
